@@ -6,7 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { config } from "./config";
 import { prisma } from "./db";
 import { AuthError, getCloudbaseUser } from "./cloudbase";
-import { emailSchema, phoneSchema, registrationSchema, sendRegistrationCode, registerVerifiedEmail } from "./email-registration";
+import { emailSchema, phoneSchema, registrationSchema, loginUsernameSchema, sendRegistrationCode, registerVerifiedEmail } from "./email-registration";
 
 const sourceSchema = z.object({ userId: z.string().min(1), oldSubject: z.string().min(1), oldUsername: z.string(), phone: phoneSchema, email: emailSchema, envId: z.string(), approvedUntil: z.number().int().positive().optional() });
 type Source = z.infer<typeof sourceSchema>;
@@ -61,6 +61,7 @@ export function registerMigrationRoutes(router: Router, replyError: (res: Respon
     try {
       const email = emailSchema.parse(req.body.email), phone = phoneSchema.parse(req.body.phone);
       const source = await authorizeSource(req, phone, email);
+      loginUsernameSchema.parse(req.body.username);
       const sent = await sendRegistrationCode(email, z.string().max(8192).optional().parse(req.body.captchaToken));
       const expiresIn = Math.min(sent.expiresIn, source.approvedUntil ? Math.max(1, source.approvedUntil - Math.floor(Date.now() / 1000)) : sent.expiresIn);
       res.json({ challenge: sign({ ...source, verificationId: sent.verificationId }, "account-migration-email", expiresIn), expiresIn });
