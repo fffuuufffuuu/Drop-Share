@@ -9,7 +9,8 @@ import { AuthError, cloudbaseEnabled, cloudbaseRequest, cloudbaseSessionSchema, 
 import { resolveCloudbaseAccount } from "./cloudbase-accounts";
 import { cloudbaseAccountRouter } from "./routes.auth.account";
 import { registerMigrationRoutes } from "./account-migration";
-import { emailSchema, registrationSchema, sendRegistrationCode, registerVerifiedEmail } from "./email-registration";
+import { emailSchema, registrationSchema, sendRegistrationCode, registerVerifiedEmail, passwordSchema } from "./email-registration";
+import { resetCodeSchema, sendPasswordResetCode, resetPasswordWithCode } from "./password-reset";
 
 export const cloudbaseAuthRouter = Router();
 const limits = rateLimit({ windowMs: 60000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, message: { message: "操作过于频繁，请稍后重试" } });
@@ -21,7 +22,7 @@ function replyError(res: import("express").Response, error: unknown) {
 function sessionReply(res: import("express").Response, session: z.infer<typeof cloudbaseSessionSchema>, user: { id: string; username: string; role: string; createdAt: Date; avatarUrl?: string | null }) {
   res.json({ token: session.access_token, refreshToken: session.refresh_token, expiresIn: session.expires_in, user: { id: user.id, username: user.username, avatarUrl: user.avatarUrl ?? null, role: user.role, createdAt: user.createdAt } });
 }
-cloudbaseAuthRouter.use(["/email/code", "/email/verify", "/sms/code", "/sms/verify", "/captcha", "/captcha/verify", "/refresh", "/logout", "/password/login", "/registration/complete", "/migration", "/account"], (_req, res, next) => {
+cloudbaseAuthRouter.use(["/email/code", "/email/verify", "/sms/code", "/sms/verify", "/captcha", "/captcha/verify", "/refresh", "/logout", "/password/login", "/password/reset/code", "/password/reset", "/registration/complete", "/migration", "/account"], (_req, res, next) => {
   res.set("Cache-Control", "no-store");
   if (!cloudbaseEnabled()) { res.status(404).json({ message: "验证码认证未启用" }); return; }
   next();
@@ -73,6 +74,28 @@ cloudbaseAuthRouter.post("/email/verify", async (req, res) => {
     if (await prisma.user.findUnique({ where: { username: input.username } })) throw new AuthError("用户名已被使用，请更换后重试", 409);
     const { session, profile } = await registerVerifiedEmail(proof.email, proof.verificationId, input);
     sessionReply(res, session, await resolveCloudbaseAccount(profile, { username: input.username }));
+  } catch (error) { replyError(res, error); }
+});
+
+cloudbaseAuthRouter.post("/password/reset/code", async (req, res) => {
+  try {
+    const input = resetCodeSchema.parse(req.body);
+    const sent = await sendPasswordResetCode(input.email, input.captchaToken);
+    const challenge = jwt.sign({ email: input.email, verificationId: sent.verificationId, envId: config.cloudbaseEnvId }, config.jwtSecret, { audience: "cloudbase-password-reset", expiresIn: sent.expiresIn });
+    res.json({ challenge, expiresIn: sent.expiresIn });
+  } catch (error) { replyError(res, error); }
+});
+cloudbaseAuthRouter.post("/password/reset", async (req, res) => {
+  try {
+    const input = z.object({ challenge: z.string().min(1).max(16384), code: z.string().regex(/^\d{6}$/, "验证码须为 6 位数字"), password: passwordSchema }).parse(req.body);
+    let proof: { email: string; verificationId: string; envId: string };
+    try {
+      proof = z.object({ email: emailSchema, verificationId: z.string().min(1), envId: z.string() }).parse(jwt.verify(input.challenge, config.jwtSecret, { audience: "cloudbase-password-reset", algorithms: ["HS256"] }));
+    } catch { throw new AuthError("验证码请求已失效，请重新获取"); }
+    if (proof.envId !== config.cloudbaseEnvId) throw new AuthError("验证码请求已失效，请重新获取");
+    await resetPasswordWithCode(proof.email, proof.verificationId, input.code, input.password);
+    console.info("[password-reset] completed");
+    res.json({ ok: true });
   } catch (error) { replyError(res, error); }
 });
 
