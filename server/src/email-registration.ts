@@ -11,7 +11,10 @@ export const registrationSchema = z.object({
   username: loginUsernameSchema, password: passwordSchema,
 });
 export async function sendRegistrationCode(email: string, captchaToken?: string) {
-  const payload = { email, target: "NON_USER" };
+  // CloudBase now rejects target "NON_USER" (HTTP 400 invalid_argument, error_code 3:
+  // "invalid value for enum type"). "ANY" is accepted; an already registered email is
+  // still refused below because the response reports is_user.
+  const payload = { email, target: "ANY" };
   const result = z.object({ verification_id: z.string().min(1), expires_in: z.number().positive(), is_user: z.boolean().optional() }).parse(
     await cloudbaseRequest("/verification", payload, undefined, captchaToken),
   );

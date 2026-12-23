@@ -23,7 +23,7 @@ it("registers verified email and credentials through the actual HTTP adapter, th
   expect(registered.body.user.avatarUrl).toBeNull();
   for (const username of ["teacher", "teacher@example.com"]) expect((await request(app).post("/password/login").send({ username, password: "Secret!123" })).status).toBe(200);
   const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
-  expect(JSON.parse(calls[0][1].body as string)).toEqual({ email: "teacher@example.com", target: "NON_USER" });
+  expect(JSON.parse(calls[0][1].body as string)).toEqual({ email: "teacher@example.com", target: "ANY" });
   expect(calls[2][0]).toMatch(/\/signup$/);
   expect(JSON.parse(calls[2][1].body as string)).toMatchObject({ username: "teacher", password: "Secret!123", verification_token: "verified" });
   expect(calls[3][1].headers).toHaveProperty("Authorization", "Bearer access");

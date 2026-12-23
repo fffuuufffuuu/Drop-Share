@@ -32,12 +32,12 @@ describe("email registration and password login", () => {
     expect((await request(app).post(endpoint).send({})).status).toBe(410);
     expect(cloudbaseRequest).not.toHaveBeenCalled();
   });
-  it("normalizes and signs an email registration challenge for NON_USER only", async () => {
+  it("normalizes and signs an email registration challenge with target ANY", async () => {
     vi.mocked(cloudbaseRequest).mockResolvedValue({ verification_id: "id", expires_in: 9999, is_user: false });
     const sent = await request(app).post("/email/code").send({ email: "Teacher@example.com", captchaToken: "human" });
     expect(sent.status).toBe(200); expect(sent.headers["cache-control"]).toBe("no-store");
     expect(sent.body.expiresIn).toBe(600);
-    expect(cloudbaseRequest).toHaveBeenCalledWith("/verification", { email: "teacher@example.com", target: "NON_USER" }, undefined, "human");
+    expect(cloudbaseRequest).toHaveBeenCalledWith("/verification", { email: "teacher@example.com", target: "ANY" }, undefined, "human");
     expect(jwt.verify(sent.body.challenge, config.jwtSecret, { audience: "cloudbase-email-registration" })).toMatchObject({ email: "teacher@example.com", verificationId: "id", envId: "test-env" });
   });
   it.each([{ password: undefined }, { username: undefined }, { password: "weak" }, { username: "中文名字" }])("validates mandatory credentials before consuming an OTP: %o", async invalid => {
