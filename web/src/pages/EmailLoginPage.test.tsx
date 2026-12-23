@@ -128,3 +128,21 @@ it.each([false, true])("migrates using an approval or the current original sessi
   await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/auth/migration/verify", { challenge: "migration-proof", code: "123456", username: "teacher", password: "Secret!123" }));
   expect(storeCloudbaseSession).toHaveBeenCalledWith(auth);
 });
+const plusHint = "本站无法向含有“+”号的邮箱发送验证码，请改用不含“+”号的邮箱。";
+it("warns about a + in the registration email before requesting a code", () => {
+  page("register");
+  expect(screen.queryByText(plusHint)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher+test@example.com" } });
+  expect(screen.getByText(plusHint)).toBeVisible();
+  expect(screen.getByLabelText("邮箱")).toHaveAttribute("aria-describedby", "email-plus-hint");
+  fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher@example.com" } });
+  expect(screen.queryByText(plusHint)).not.toBeInTheDocument();
+  expect(screen.getByLabelText("邮箱")).not.toHaveAttribute("aria-describedby");
+});
+it("warns about a + in the new email when linking an old account", () => {
+  page("migrate");
+  fireEvent.change(screen.getByLabelText("新邮箱"), { target: { value: "new+tag@example.com" } });
+  expect(screen.getByText(plusHint)).toBeVisible();
+});

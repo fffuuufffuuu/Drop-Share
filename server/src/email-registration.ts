@@ -11,6 +11,9 @@ export const registrationSchema = z.object({
   username: loginUsernameSchema, password: passwordSchema,
 });
 export async function sendRegistrationCode(email: string, captchaToken?: string) {
+  // CloudBase's email format (^[.0-9A-Za-z_-]{1,40}@[.0-9A-Za-z_-]{1,40}\.[A-Za-z]{1,10}$) does not
+  // allow "+"; reject it here with a clear message instead of the generic upstream fallback.
+  if (email.includes("+")) throw new AuthError("本站无法向含有“+”号的邮箱发送验证码，请改用不含“+”号的邮箱。", 400);
   // CloudBase now rejects target "NON_USER" (HTTP 400 invalid_argument, error_code 3:
   // "invalid value for enum type"). "ANY" is accepted; an already registered email is
   // still refused below because the response reports is_user.

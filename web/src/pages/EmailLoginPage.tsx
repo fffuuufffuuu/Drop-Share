@@ -7,6 +7,8 @@ import { getLoginDestination } from "../auth";
 
 type Mode = "login" | "register" | "migrate";
 const passwordPattern = "(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).+";
+// CloudBase rejects verification-code requests for emails containing "+", so say so up front.
+const plusEmailHint = "本站无法向含有“+”号的邮箱发送验证码，请改用不含“+”号的邮箱。";
 export function EmailLoginPage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("mode");
@@ -73,6 +75,7 @@ export function EmailLoginPage() {
       if (!phone.trim()) { setMessage("请填写原账号使用的手机号。"); return; }
     }
     if (!email.trim()) { setMessage("请先填写邮箱，再获取验证码。"); return; }
+    if (email.includes("+")) { setMessage(plusEmailHint); return; }
     if (captcha && !captchaAnswer.trim()) { setMessage("请先填写图形验证码。"); return; }
     const current = version.current;
     setBusy(true); setMessage(""); setChallenge("");
@@ -128,7 +131,8 @@ export function EmailLoginPage() {
             </select></label>
             {proofMethod === "recovery" ? <><label>迁移码<input type="password" required autoComplete="off" aria-describedby="migration-proof-help migration-code-help" value={recoveryToken} disabled={busy} onChange={event => { setRecoveryToken(event.target.value); invalidate(); }} /></label><p className="hint" id="migration-code-help">输入已有的迁移码，区分大小写，无需单独生成。新邮箱仍需验证码验证。</p></> : <p className="hint">请在原来已登录的浏览器中操作。登录已失效时，请改用迁移码。</p>}
           </>}
-          <label>{mode === "migrate" ? "新邮箱" : "邮箱"}<input type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy} onChange={event => { setEmail(event.target.value); invalidate(); }} /></label>
+          <label>{mode === "migrate" ? "新邮箱" : "邮箱"}<input type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy} onChange={event => { setEmail(event.target.value); invalidate(); }} aria-describedby={email.includes("+") ? "email-plus-hint" : undefined} /></label>
+          {email.includes("+") && <p className="hint" id="email-plus-hint">{plusEmailHint}</p>}
           <label>{mode === "migrate" ? "新用户名" : "用户名"}<input required autoComplete="username" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{4,23}" minLength={5} maxLength={24} value={username} disabled={busy} onChange={event => setUsername(event.target.value)} /></label>
           <p className="hint">用户名为 5–24 位字母、数字、下划线、点或短横线，以字母或数字开头；注册后可单独设置中文昵称。</p>
         </>}

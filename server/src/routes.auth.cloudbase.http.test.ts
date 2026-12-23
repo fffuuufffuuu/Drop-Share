@@ -29,3 +29,14 @@ it("registers verified email and credentials through the actual HTTP adapter, th
   expect(calls[3][1].headers).toHaveProperty("Authorization", "Bearer access");
   expect(calls.every(([, options]) => !String(options.body).includes("phone_number"))).toBe(true);
 });
+it("refuses registration codes for emails containing + with a clear message, without calling CloudBase", async () => {
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ verification_id: "provider-challenge", expires_in: 600, is_user: false })));
+  vi.stubGlobal("fetch", fetchMock);
+  const refused = await request(app).post("/email/code").send({ email: "Teacher+test@example.com" });
+  expect(refused.status).toBe(400);
+  expect(refused.body.message).toBe("本站无法向含有“+”号的邮箱发送验证码，请改用不含“+”号的邮箱。");
+  expect(fetchMock).not.toHaveBeenCalled();
+  const sent = await request(app).post("/email/code").send({ email: "teacher@example.com" });
+  expect(sent.status).toBe(200);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
