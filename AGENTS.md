@@ -7,7 +7,7 @@
 - Verify frontend changes with `cd web && npm run typecheck && npm run build`.
 - Production deployments use the `codexadmin@110.42.231.29` SSH connection.
 - Before any production deployment, back up the database, uploaded files, and current release.
-- A deployment must preserve the production `server/.env` and `server/storage`.
+- A deployment must preserve the production `server/.env`, `server/storage`, and `server/.feedback`.
 - Do not upgrade dependencies or run production database migrations without explicit approval.
 
 ## Remote development
@@ -26,6 +26,17 @@
 - 保留已有的未提交修改，不擅自覆盖、删除、重置或混入其他任务。
 - 每个任务使用独立任务分支；同一个工作目录同时只由一个 Agent 修改。
 - 本地 Codex、云端 Codex 和云电脑通过 GitHub 交换源码。聊天记录和环境快照不能代替源码提交。
+
+### 开发基线与未合并 PR
+
+- 开始修改前，先确认三件事：当前生产环境实际部署的提交 SHA、GitHub 上所有未合并的 PR 及其任务分支、`main` 的 HEAD。
+- 若生产部署的提交不在 `main` 上，下一次开发的基线是该已部署提交，而不是 `main`，也不是服务器或本机上尚未更新的旧开发目录。
+- 服务器开发目录和本机目录如继续使用，必须先更新到这个基线，再开始修改。更新前先保留其中未提交的修改。
+- 开始前阅读未合并 PR 的说明、基线分支和改动文件。若已有 PR 覆盖同一任务或同一批文件，在该分支上继续，不另起重复实现。
+- 新任务若依赖某个未合并 PR 的改动，从该 PR 的分支创建任务分支，并在交接中写明依赖的 PR 和基线 SHA。
+- 不得用较旧的 `main` 或旧目录构建并部署，从而覆盖线上已有、但尚未合并的功能。
+- 部署记录必须写明发布的提交 SHA、它基于哪个提交，以及对应的 PR。下一次任务以这份记录和线上文件核对结果为准。
+- 交接报告必须分别写明：生产部署 SHA、`main` SHA、未合并 PR 列表，以及本次采用的基线。
 
 ### 默认交付范围
 
@@ -60,6 +71,6 @@
 ### 任务交接与最终报告
 
 - 交接时记录任务分支、基线 SHA、当前提交 SHA、远端是否一致、未提交修改、检查结果、剩余事项和阻塞。
-- 最终报告分别说明：工作区修改、本地提交、GitHub 推送及远端核对、PR/自动检查、`main` 合并和生产部署状态；不使用含糊的“已同步”。
+- 最终报告分别说明：工作区修改、本地提交、GitHub 推送及远端核对、PR/自动检查、`main` 合并和生产部署状态；不使用含糊的“已同步”。同时分别写明生产部署 SHA、`main` SHA、未合并 PR 列表，以及本次采用的基线。
 - 未获授权的合并或部署标注“未执行”，不作为任务失败。
 - 切换设备或聊天前优先推送阶段性提交；无法推送时提供不含凭据及用户数据的恢复包和清晰的恢复说明。
