@@ -34,7 +34,7 @@ describe("email registration and password login", () => {
   });
   it("normalizes and signs an email registration challenge with target ANY", async () => {
     vi.mocked(cloudbaseRequest).mockResolvedValue({ verification_id: "id", expires_in: 9999, is_user: false });
-    const sent = await request(app).post("/email/code").send({ email: "Teacher@example.com", captchaToken: "human" });
+    const sent = await request(app).post("/email/code").send({ username: "teacher", email: "Teacher@example.com", captchaToken: "human" });
     expect(sent.status).toBe(200); expect(sent.headers["cache-control"]).toBe("no-store");
     expect(sent.body.expiresIn).toBe(600);
     expect(cloudbaseRequest).toHaveBeenCalledWith("/verification", { email: "teacher@example.com", target: "ANY" }, undefined, "human");
@@ -84,15 +84,15 @@ describe("email registration and password login", () => {
   });
   it("propagates CAPTCHA and retryable provider errors", async () => {
     vi.mocked(cloudbaseRequest).mockRejectedValueOnce(new AuthError("图形验证", 400, "captcha_required")).mockRejectedValueOnce(new AuthError("稍后重试", 429)).mockRejectedValueOnce(new AuthError("服务不可用", 503));
-    expect((await request(app).post("/email/code").send({ email: "a@example.com" })).body.captchaRequired).toBe(true);
-    expect((await request(app).post("/email/code").send({ email: "a@example.com" })).status).toBe(429);
-    expect((await request(app).post("/email/code").send({ email: "a@example.com" })).status).toBe(503);
+    expect((await request(app).post("/email/code").send({ username: "teacher", email: "a@example.com" })).body.captchaRequired).toBe(true);
+    expect((await request(app).post("/email/code").send({ username: "teacher", email: "a@example.com" })).status).toBe(429);
+    expect((await request(app).post("/email/code").send({ username: "teacher", email: "a@example.com" })).status).toBe(503);
   });
 });
 
 it("does not reuse an existing email as a password-reset or registration shortcut", async () => {
   vi.mocked(cloudbaseRequest).mockResolvedValue({ verification_id: "id", expires_in: 600, is_user: true });
-  expect((await request(app).post("/email/code").send({ email: "teacher@example.com" })).status).toBe(409);
+  expect((await request(app).post("/email/code").send({ username: "teacher", email: "teacher@example.com" })).status).toBe(409);
   expect(resolveCloudbaseAccount).not.toHaveBeenCalled();
 });
 it("rejects a password session whose immutable subject differs from its profile", async () => {

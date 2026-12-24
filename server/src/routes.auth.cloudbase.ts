@@ -9,7 +9,7 @@ import { AuthError, cloudbaseEnabled, cloudbaseRequest, cloudbaseSessionSchema, 
 import { resolveCloudbaseAccount } from "./cloudbase-accounts";
 import { cloudbaseAccountRouter } from "./routes.auth.account";
 import { registerMigrationRoutes } from "./account-migration";
-import { emailSchema, registrationSchema, sendRegistrationCode, registerVerifiedEmail, passwordSchema } from "./email-registration";
+import { emailSchema, registrationSchema, loginUsernameSchema, sendRegistrationCode, registerVerifiedEmail, passwordSchema } from "./email-registration";
 import { resetCodeSchema, sendPasswordResetCode, resetPasswordWithCode } from "./password-reset";
 
 export const cloudbaseAuthRouter = Router();
@@ -61,6 +61,7 @@ cloudbaseAuthRouter.post("/captcha/verify",async(req,res)=>{
 cloudbaseAuthRouter.post("/email/code", async (req, res) => {
   try {
     const email = emailSchema.parse(req.body.email);
+    loginUsernameSchema.parse(req.body.username);
     const sent = await sendRegistrationCode(email, z.string().min(1).max(8192).optional().parse(req.body.captchaToken));
     const challenge = jwt.sign({ email, verificationId: sent.verificationId, envId: config.cloudbaseEnvId }, config.jwtSecret, { audience: "cloudbase-email-registration", expiresIn: sent.expiresIn });
     res.json({ challenge, expiresIn: sent.expiresIn });

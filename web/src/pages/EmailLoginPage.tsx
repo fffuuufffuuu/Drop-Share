@@ -9,6 +9,8 @@ type Mode = "login" | "register" | "migrate" | "reset";
 const passwordPattern = "(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).+";
 // CloudBase rejects verification-code requests for emails containing "+", so say so up front.
 const plusEmailHint = "本站无法向含有“+”号的邮箱发送验证码，请改用不含“+”号的邮箱。";
+const usernamePattern = "[a-z][a-z0-9_\\-]{5,24}";
+const usernameHint = "6–25 位，以英文字母开头，大写自动转为小写。可只用字母，也可加入数字、下划线或短横线。";
 export function EmailLoginPage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("mode");
@@ -81,12 +83,15 @@ export function EmailLoginPage() {
     if (!email.trim()) { setMessage("请先填写邮箱，再获取验证码。"); return; }
     if (mode === "reset" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setMessage("请输入有效的邮箱地址。"); return; }
     if (email.includes("+")) { setMessage(plusEmailHint); return; }
+    if (mode !== "reset" && !new RegExp("^" + usernamePattern + "$").test(username)) {
+      setMessage("请检查用户名。" + usernameHint); return;
+    }
     if (captcha && !captchaAnswer.trim()) { setMessage("请先填写图形验证码。"); return; }
     const current = version.current;
     setBusy(true); setMessage(""); setChallenge("");
     try {
       const human = await captchaToken();
-      const payload = { email, ...(mode === "migrate" ? { phone, ...(proofMethod === "recovery" ? { recoveryToken } : {}) } : {}), ...(human ? { captchaToken: human } : {}) };
+      const payload = { email, ...(mode !== "reset" ? { username } : {}), ...(mode === "migrate" ? { phone, ...(proofMethod === "recovery" ? { recoveryToken } : {}) } : {}), ...(human ? { captchaToken: human } : {}) };
       const { data } = await api.post<{ challenge: string }>(mode === "migrate" ? "/auth/migration/code" : mode === "reset" ? "/auth/password/reset/code" : "/auth/email/code", payload);
       if (version.current === current) { setChallenge(data.challenge); setRemaining(60); setCaptcha(null); setCaptchaAnswer(""); setMessage("验证码已发送，请检查邮箱和垃圾邮件文件夹"); }
     } catch (error) { await failure(error, current, "发送失败，请稍后重试"); }
@@ -152,8 +157,8 @@ export function EmailLoginPage() {
           </>}
           <label>{mode === "migrate" ? "新邮箱" : mode === "reset" ? "注册邮箱" : "邮箱"}<input type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy} onChange={event => { setEmail(event.target.value); invalidate(); }} aria-describedby={email.includes("+") ? "email-plus-hint" : undefined} /></label>
           {email.includes("+") && <p className="hint" id="email-plus-hint">{plusEmailHint}</p>}
-          {mode !== "reset" && <><label>{mode === "migrate" ? "新用户名" : "用户名"}<input required autoComplete="username" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{4,23}" minLength={5} maxLength={24} value={username} disabled={busy} onChange={event => setUsername(event.target.value)} /></label>
-          <p className="hint">用户名为 5–24 位字母、数字、下划线、点或短横线，以字母或数字开头；注册后可单独设置中文昵称。</p></>}
+          {mode !== "reset" && <><label>{mode === "migrate" ? "新用户名" : "用户名"}<input required autoComplete="username" autoCapitalize="none" pattern={usernamePattern} title={usernameHint} minLength={6} maxLength={25} value={username} disabled={busy} onChange={event => setUsername(event.target.value.replace(/[A-Z]/g, c => c.toLowerCase()))} /></label>
+          <p className="hint">{usernameHint}注册后可单独设置中文昵称。</p></>}
         </>}
         {mode === "reset" && <div className="auth-code-field"><label>邮箱验证码<input required pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" inputMode="numeric" value={code} disabled={busy} onChange={event => setCode(event.target.value)} /></label><button type="button" disabled={busy || remaining > 0} onClick={() => void sendCode()}>{remaining > 0 ? `${remaining} 秒后重发` : "获取验证码"}</button></div>}
         <label>{mode === "login" ? "登录密码" : mode === "reset" ? "新密码" : "设置密码"}<input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 1 : 8} maxLength={mode === "login" ? 100 : 64} pattern={mode === "login" ? undefined : passwordPattern} value={password} disabled={busy} onChange={event => setPassword(event.target.value)} /></label>
