@@ -4,5 +4,6 @@
 node_modules/
 dist/
 storage/
+.feedback/
 *.log
 .DS_Store

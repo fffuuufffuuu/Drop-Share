@@ -35,7 +35,7 @@ it.each(["teacher", "teacher@example.com"])("logs in with %s and keeps the inten
 it("requires email, a login username and both password fields when registering", () => {
   page("register");
   for (const label of ["邮箱", "用户名", "设置密码", "确认密码", "邮箱验证码"]) expect(screen.getByLabelText(label)).toBeRequired();
-  expect(screen.getByLabelText("用户名")).toHaveAttribute("minLength", "5");
+  expect(screen.getByLabelText("用户名")).toHaveAttribute("minLength", "6");
   expect(screen.getByRole("button", { name: "注册并登录" })).toBeDisabled();
 });
 it("registers with the email challenge and both mandatory credentials", async () => {
@@ -43,7 +43,7 @@ it("registers with the email challenge and both mandatory credentials", async ()
   fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher@example.com" } });
   vi.mocked(api.post).mockResolvedValueOnce({ data: { challenge: "email-proof" } }).mockResolvedValueOnce({ data: auth });
   fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/code", { email: "teacher@example.com" }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/code", { username: "teacher", email: "teacher@example.com" }));
   fireEvent.change(screen.getByLabelText("邮箱验证码"), { target: { value: "123456" } });
   fireEvent.click(screen.getByRole("button", { name: "注册并登录" }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/verify", { challenge: "email-proof", code: "123456", username: "teacher", password: "Secret!123" }));
@@ -61,7 +61,7 @@ it("does not submit mismatched password confirmation", async () => {
   expect(await screen.findByText("两次输入的密码不一致")).toBeInTheDocument(); expect(api.post).toHaveBeenCalledTimes(1);
 });
 it("invalidates the challenge when changing email or mode", async () => {
-  page("register");
+  page("register"); fillCredentials();
   fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "first@example.com" } });
   vi.mocked(api.post).mockResolvedValue({ data: { challenge: "email-proof" } });
   fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
@@ -74,7 +74,7 @@ it("invalidates the challenge when changing email or mode", async () => {
   expect(screen.getByRole("button", { name: "注册并登录" })).toBeDisabled();
 });
 it("handles a human CAPTCHA for email registration", async () => {
-  page("register");
+  page("register"); fillCredentials();
   fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher@example.com" } });
   vi.mocked(api.post).mockRejectedValueOnce({ response: { data: { captchaRequired: true, message: "请完成图形验证" } } }).mockResolvedValueOnce({ data: { data: "data:image/gif;base64,R0lGODlh", token: "human" } });
   fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
@@ -82,7 +82,7 @@ it("handles a human CAPTCHA for email registration", async () => {
   vi.mocked(api.post).mockResolvedValueOnce({ data: { captchaToken: "solved" } }).mockResolvedValueOnce({ data: { challenge: "email-proof" } });
   fireEvent.change(screen.getByLabelText("图形验证码"), { target: { value: "answer" } });
   fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
-  await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/auth/email/code", { email: "teacher@example.com", captchaToken: "solved" }));
+  await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/auth/email/code", { username: "teacher", email: "teacher@example.com", captchaToken: "solved" }));
 });
 it("requires proof of the old account, not only a phone number, and supports old link URLs", () => {
   page("link"); expect(screen.getByLabelText("原手机号")).toBeRequired();
@@ -122,9 +122,42 @@ it.each([false, true])("migrates using an approval or the current original sessi
   }
   vi.mocked(api.post).mockResolvedValueOnce({ data: { challenge: "migration-proof" } }).mockResolvedValueOnce({ data: auth });
   fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/migration/code", { email: "new@example.com", phone: "13800138000", ...(!loggedIn ? { recoveryToken: "YaoGuo" } : {}) }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/migration/code", { username: "teacher", email: "new@example.com", phone: "13800138000", ...(!loggedIn ? { recoveryToken: "YaoGuo" } : {}) }));
   fireEvent.change(screen.getByLabelText("邮箱验证码"), { target: { value: "123456" } });
   fireEvent.click(screen.getByRole("button", { name: "关联并登录" }));
   await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/auth/migration/verify", { challenge: "migration-proof", code: "123456", username: "teacher", password: "Secret!123" }));
   expect(storeCloudbaseSession).toHaveBeenCalledWith(auth);
+});
+const plusHint = "本站无法向含有“+”号的邮箱发送验证码，请改用不含“+”号的邮箱。";
+it("warns about a + in the registration email before requesting a code", () => {
+  page("register");
+  expect(screen.queryByText(plusHint)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher+test@example.com" } });
+  expect(screen.getByText(plusHint)).toBeVisible();
+  expect(screen.getByLabelText("邮箱")).toHaveAttribute("aria-describedby", "email-plus-hint");
+  fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
+  expect(api.post).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher@example.com" } });
+  expect(screen.queryByText(plusHint)).not.toBeInTheDocument();
+  expect(screen.getByLabelText("邮箱")).not.toHaveAttribute("aria-describedby");
+});
+it("warns about a + in the new email when linking an old account", () => {
+  page("migrate");
+  fireEvent.change(screen.getByLabelText("新邮箱"), { target: { value: "new+tag@example.com" } });
+  expect(screen.getByText(plusHint)).toBeVisible();
+});
+
+it("normalizes registration names and validates them before sending email", async () => {
+  page("register"); fillCredentials();
+  fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher@example.com" } });
+  const input = screen.getByLabelText("用户名");
+  fireEvent.change(input, { target: { value: "Eden0" } });
+  expect(input).toHaveValue("eden0");
+  fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
+  expect(screen.getByText(/请检查用户名/)).toBeVisible();
+  expect(api.post).not.toHaveBeenCalled();
+  vi.mocked(api.post).mockResolvedValueOnce({ data: { challenge: "proof" } });
+  fireEvent.change(input, { target: { value: "Eden01" } });
+  fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/code", expect.objectContaining({ username: "eden01" })));
 });
