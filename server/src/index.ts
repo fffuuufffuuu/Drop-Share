@@ -17,6 +17,7 @@ import { spaceRouter } from "./routes.spaces";
 import { ensureStorageRoot } from "./storage";
 import { workDiscussionRouter } from "./work-discussion";
 import { thumbnailRouter } from "./routes.thumbnails";
+import { feedbackRouter } from "./site-feedback";
 import { notificationRouter } from "./notifications";
 
 function getAllowedOrigin(): string | string[] | true {
@@ -68,6 +69,7 @@ async function bootstrap(): Promise<void> {
     res.json({ ok: true });
   });
 
+  app.use("/api", feedbackRouter());
   app.use("/api/avatars", avatarRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/admin", adminRouter);

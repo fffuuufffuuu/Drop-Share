@@ -1,0 +1,115 @@
+.ds-feedback {
+  --df-size: 48px;
+  --df-width: min(352px, 100vw - 32px);
+  --df-height: min(352px, 100dvh - 40px);
+  --df-accent: #2463cf;
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 45;
+  width: var(--df-size);
+  height: var(--df-size);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--df-accent);
+  box-shadow: 0 4px 18px #10234535;
+  font-size: 14px;
+  transition: width .24s, height .24s, border-radius .22s, background .2s;
+}
+.ds-feedback.expanded {
+  width: var(--df-width);
+  height: var(--df-height);
+  border-radius: 18px;
+  background: light-dark(white, var(--night-panel));
+  box-shadow: 0 12px 44px #0d234731, 0 0 0 1px #7790b32b;
+}
+.ds-feedback button {
+  background: var(--df-accent);
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 15px;
+  font: inherit;
+  border: none;
+  flex: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ds-feedback button:hover { filter: brightness(.93); }
+.ds-feedback .df-launch { width: var(--df-size); height: var(--df-size); border-radius: 50%; padding: 0; }
+.ds-feedback .df-close { background: transparent; color: inherit; font-size: 23px; padding: 0; height: 28px; width: 28px; }
+.ds-feedback form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: var(--df-width);
+  height: var(--df-height);
+  padding: 18px 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  animation: df-rise .18s .1s both;
+}
+.ds-feedback form > div, .df-inbox > div, .df-inbox article > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ds-feedback form strong { font-size: 17px; }
+.ds-feedback form small, .df-inbox time { color: light-dark(#54647d, var(--night-muted)); font-size: 12px; }
+.ds-feedback form .df-error { color: light-dark(#a13225, var(--night-danger)); }
+.ds-feedback form > div span, .df-inbox article strong {
+  color: light-dark(#1c56ac, var(--night-link));
+  background: light-dark(#edf4ff, var(--night-surface));
+  padding: 3px 8px;
+  font-size: 13px;
+  border-radius: 6px;
+}
+.ds-feedback textarea {
+  flex: 1;
+  padding: 12px;
+  font: inherit;
+  line-height: 1.6;
+  resize: none;
+  min-height: 80px;
+  width: 100%;
+  background: light-dark(#f8faff, var(--night-surface));
+  color: inherit;
+  border: 1px solid light-dark(#ced9eb, var(--night-edge));
+  border-radius: 10px;
+}
+.ds-feedback textarea:focus { outline: 2px solid #699bef; outline-offset: -1px; }
+.ds-feedback section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 30px;
+}
+.ds-feedback section svg { animation: df-pop .48s cubic-bezier(.2,.9,.3,1.35) both; margin-bottom: 10px; }
+.ds-feedback section path { stroke-dasharray: 1; animation: df-draw .35s .18s both; }
+.ds-feedback section strong { animation: df-rise .32s .22s both; }
+.ds-feedback section span { animation: df-rise .32s .32s both; }
+.ds-feedback button:disabled::before {
+  content: ""; width: 12px; height: 12px; margin-right: 7px; border: 2px solid #ffffff66;
+  border-top-color: white; border-radius: 50%; animation: df-spin .75s linear infinite;
+}
+.df-inbox article { padding: 16px 0; border-top: 1px solid light-dark(#dae3ef, var(--night-edge)); overflow-wrap: anywhere; }
+.df-inbox article > div { flex-wrap: wrap; justify-content: flex-start; }
+.df-inbox article button { margin-left: auto; }
+.df-inbox article p { white-space: pre-wrap; line-height: 1.6; }
+@keyframes df-spin { to { transform: rotate(360deg); } }
+@keyframes df-pop { from { opacity: 0; transform: scale(.45); } }
+@keyframes df-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes df-rise { from { opacity: 0; transform: translateY(7px); } }
+@media (max-width: 600px) {
+  .ds-feedback { --df-size: 44px; }
+  .ds-feedback textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ds-feedback, .ds-feedback *, .ds-feedback *::before { animation: none !important; transition: none !important; }
+}
+@media print { .ds-feedback { display: none !important; } }

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { SiteFeedback } from "./components/SiteFeedback";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { authChangedEvent, getCurrentUser } from "./auth";
@@ -106,6 +107,7 @@ export default function App() {
         </Routes>
       </main>
       <SiteFooter />
+      <SiteFeedback />
     </div></NotificationsProvider>
   );
 }

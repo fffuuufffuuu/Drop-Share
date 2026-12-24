@@ -19,7 +19,9 @@ import type {
   SpaceTag,
 } from "../types";
 
-type Panel = "personal" | "spaces";
+import { FeedbackInbox } from "../components/SiteFeedback";
+
+type Panel = "personal" | "spaces" | "feedback";
 type DeleteTarget =
   | { kind: "deployment"; id: string; name: string }
   | { kind: "space"; id: string; name: string };
@@ -278,6 +280,7 @@ export function AdminPage() {
     setDetail(null);
     setSelectedIds([]);
     setTagFilter(null);
+    if (nextPanel === "feedback") { setMessage(""); return; }
     if (nextPanel === "personal") {
       await loadPersonal();
     } else {
@@ -433,7 +436,9 @@ export function AdminPage() {
         >
           空间
         </button>
+        <button type="button" className={panel === "feedback" ? "admin-tab-active" : ""} onClick={() => void selectPanel("feedback")}>问题反馈</button>
       </div>
+      {panel === "feedback" && <FeedbackInbox />}
 
       {message && <p className="admin-message" role="status">{message}</p>}
       {loading && <p className="admin-loading">正在加载…</p>}
