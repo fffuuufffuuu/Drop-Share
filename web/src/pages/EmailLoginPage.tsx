@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api, setAuthToken } from "../api";
 import { hasCloudbaseSession, storeCloudbaseSession } from "../cloudbase-session";
-import type { AuthResponse } from "../types";
-import { getLoginDestination } from "../auth";
+import type { AuthResponse, CurrentUser } from "../types";
+import { getCurrentUser, getLoginDestination, notifyAuthChanged } from "../auth";
 
 type Mode = "login" | "register" | "migrate" | "reset";
 const passwordPattern = "(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).+";
@@ -15,6 +15,9 @@ export function EmailLoginPage() {
   const [params, setParams] = useSearchParams();
   const requested = params.get("mode");
   const mode: Mode = requested === "register" ? "register" : requested === "migrate" || requested === "link" ? "migrate" : requested === "reset" ? "reset" : "login";
+  const location = useLocation();
+  // Signing in remounts the notification provider and its login page.
+  const registered = location.state?.nicknameFor ? getCurrentUser() : null;
   const [loginAccount, setLoginAccount] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -124,12 +127,18 @@ export function EmailLoginPage() {
         : { challenge, code, ...(mode === "migrate" ? { username } : {}), password });
       if (version.current !== current) return;
       storeCloudbaseSession(data); setAuthToken(data.token);
-      navigate(getLoginDestination(params.get("next")));
+      if (mode === "register") {
+        setPassword(""); setCode(""); setChallenge("");
+        navigate(location.pathname + location.search, { replace: true, state: { nicknameFor: data.user.id } });
+      } else navigate(getLoginDestination(params.get("next")));
     } catch (error) { await failure(error, current, mode === "migrate" ? "关联未完成，请稍后重试或联系管理员" : mode === "register" ? "注册失败，请稍后重试" : "登录失败，请稍后重试"); }
     finally { setBusy(false); }
   }
   const heading = mode === "login" ? "登录 Drop & Share" : mode === "register" ? "注册 Drop & Share" : mode === "reset" ? "找回密码" : "关联旧账号";
   return <section className="auth-page">
+    {registered && registered.id === location.state.nicknameFor && <NicknamePrompt user={registered} finish={() => {
+      navigate(getLoginDestination(params.get("next")), { replace: true });
+    }} />}
     <aside className="auth-intro">
       <div className="auth-brand"><img src="/logo.svg" alt="" /><span>Drop & Share</span></div>
       <h1>让作品，<br />有一个去处。</h1>
@@ -172,4 +181,56 @@ export function EmailLoginPage() {
       <p className="message" role="status">{message}</p>
     </div>
   </section>;
+}
+
+function NicknamePrompt({ user, finish }: { user: CurrentUser; finish: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const [nickname, setNickname] = useState(user.username);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    input.current?.select();
+    return () => node.close();
+  }, []);
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    const value = nickname.trim();
+    if (value.length < 2 || value.length > 32 || /[\p{Cc}\p{Cf}]/u.test(value)) {
+      setError("请填写 2–32 个可见字符");
+      return;
+    }
+    if (value === user.username) return finish();
+    if (getCurrentUser()?.id !== user.id) return setError("登录账号已变化，请稍后在账号设置中修改。");
+    setSaving(true);
+    try {
+      const { data } = await api.post<{ username: string }>("/auth/account/nickname", { nickname: value }, { timeout: 15000 });
+      const current = getCurrentUser();
+      if (current?.id === user.id) {
+        localStorage.setItem("user", JSON.stringify({ ...current, username: data.username }));
+        notifyAuthChanged();
+      }
+      finish();
+    } catch (err: any) {
+      setSaving(false);
+      setError(err.response?.status === 409 ? "该昵称已被使用，请换一个" : "未能保存，请重试或稍后设置");
+      input.current?.focus();
+    }
+  }
+  return <dialog className="signup-nickname" ref={dialog} aria-labelledby="nickname-heading" aria-describedby="nickname-info"
+    onCancel={event => { event.preventDefault(); if (!saving) finish(); }}>
+    <form onSubmit={save}>
+      <strong>✓ 注册成功</strong>
+      <h2 id="nickname-heading">给自己起个昵称吧</h2>
+      <p id="nickname-info">昵称会显示在你的作品上，之后可在账号设置中修改。</p>
+      <label>昵称<input ref={input} autoComplete="nickname" required maxLength={32} value={nickname} readOnly={saving}
+        onChange={event => { setNickname(event.target.value); setError(""); }} /></label>
+      {error && <p role="alert">{error}</p>}
+      <div><button type="button" disabled={saving} onClick={finish}>稍后设置</button>
+      <button type="submit" disabled={saving}>{saving ? "正在保存…" : "保存昵称"}</button></div>
+    </form>
+  </dialog>;
 }

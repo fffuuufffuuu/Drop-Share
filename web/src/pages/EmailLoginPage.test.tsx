@@ -11,7 +11,8 @@ vi.mock("../cloudbase-session", () => ({ hasCloudbaseSession: vi.fn(() => false)
 beforeEach(() => { vi.clearAllMocks(); localStorage.clear(); vi.mocked(hasCloudbaseSession).mockReturnValue(false); });
 afterEach(cleanup);
 function Location() { const location = useLocation(); return <output data-testid="location">{location.pathname}{location.search}</output>; }
-function page(mode = "login") { return render(<MemoryRouter initialEntries={[`/login?mode=${mode}&next=%2Fdashboard%3Ftab%3Dspaces`]}><EmailLoginPage /><Location /></MemoryRouter>); }
+function RemountOnNavigation() { return <EmailLoginPage key={useLocation().key} />; }
+function page(mode = "login") { return render(<MemoryRouter initialEntries={[`/login?mode=${mode}&next=%2Fdashboard%3Ftab%3Dspaces`]}><RemountOnNavigation /><Location /></MemoryRouter>); }
 function fillCredentials(migrate = false) {
   if (migrate) fireEvent.change(screen.getByLabelText("新用户名"), { target: { value: "teacher" } });
   fireEvent.change(screen.getByLabelText("设置密码"), { target: { value: "Secret!123" } });
@@ -30,7 +31,7 @@ it.each(["teacher", "teacher@example.com"])("logs in with %s and keeps the inten
   fireEvent.click(screen.getByRole("button", { name: /^登录$/ }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/password/login", { username: account, password: "Secret!123" }));
   expect(storeCloudbaseSession).toHaveBeenCalledWith(auth);
-  expect(screen.getByTestId("location")).toHaveTextContent("/dashboard?tab=spaces");
+  await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/dashboard?tab=spaces"));
 });
 it("requires only email, verification code and password", () => {
   page("register");
@@ -39,7 +40,10 @@ it("requires only email, verification code and password", () => {
   expect(screen.queryByLabelText("确认密码")).toBeNull();
   expect(screen.getByRole("button", { name: "注册并登录" })).toBeDisabled();
 });
-it("registers with the email challenge and a password", async () => {
+it.each(["save","skip"])("prompts once after registration and preserves destination on %s", async choice => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+  localStorage.setItem("user", JSON.stringify(auth.user));
   page("register"); fillCredentials();
   fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher@example.com" } });
   vi.mocked(api.post).mockResolvedValueOnce({ data: { challenge: "email-proof" } }).mockResolvedValueOnce({ data: auth });
@@ -49,6 +53,21 @@ it("registers with the email challenge and a password", async () => {
   fireEvent.click(screen.getByRole("button", { name: "注册并登录" }));
   await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/verify", { challenge: "email-proof", code: "123456", password: "Secret!123" }));
   expect(storeCloudbaseSession).toHaveBeenCalledWith(auth);
+  const input = await screen.findByLabelText("昵称");
+  expect(input).toHaveValue("teacher");
+  if (choice === "save") {
+    fireEvent.change(input, { target: { value: "老师甲" } });
+    vi.mocked(api.post).mockRejectedValueOnce({ response: { status: 409 } }).mockResolvedValueOnce({ data: { username: "老师乙" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存昵称" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("已被使用");
+    fireEvent.change(input, { target: { value: "老师乙" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存昵称" }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("user")!).username).toBe("老师乙"));
+  } else {
+    fireEvent.click(screen.getByRole("button", { name: "稍后设置" }));
+    expect(api.post).toHaveBeenCalledTimes(2);
+  }
+  await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/dashboard?tab=spaces"));
 });
 it("invalidates the challenge when changing email or mode", async () => {
   page("register"); fillCredentials();

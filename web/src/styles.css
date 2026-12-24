@@ -3219,3 +3219,25 @@ td {
 }
 .upload-result-link a { min-width: 0; overflow-wrap: anywhere; }
 .upload-result-link .work-copy-link { flex-shrink: 0; }
+
+.signup-nickname {
+  width: min(400px, 92vw);
+  padding: 26px;
+  border: 0;
+  border-radius: 20px;
+  color: light-dark(#10203b, var(--night-text));
+  background: light-dark(white, var(--night-panel));
+  box-shadow: 0 20px 72px #10203b33;
+}
+.signup-nickname::backdrop { background: #0c172a70; backdrop-filter: blur(4px); }
+.signup-nickname strong { color: light-dark(#2059cd, var(--night-link)); font-size: 14px; }
+.signup-nickname h2 { font-size: 22px; margin: 8px 0; }
+.signup-nickname p { font-size: 14px; line-height: 1.6; margin: 6px 0 18px; color: light-dark(#54647d, var(--night-muted)); }
+.signup-nickname label { font-size: 14px; font-weight: 600; }
+.signup-nickname input { display: block; margin-top: 7px; width: 100%; padding: 11px; font-size: 16px; color: inherit; background: light-dark(#f8faff,var(--night-surface)); border: 1px solid light-dark(#ced9eb,var(--night-edge)); border-radius: 9px; }
+.signup-nickname input:focus { outline: 2px solid #246bfd; }
+.signup-nickname [role="alert"] { color: light-dark(#a13225, var(--night-danger)); margin-bottom: 0; }
+.signup-nickname form > div { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.signup-nickname button { font: inherit; border: 0; border-radius: 9px; padding: 10px 14px; color: inherit; background: transparent; cursor: pointer; }
+.signup-nickname button[type="submit"] { background: #246bfd; color: white; }
+.signup-nickname button:disabled { opacity: .65; }
