@@ -9,8 +9,9 @@ export const passwordSchema = z.string().min(8).max(64).regex(/^(?=.*[a-z])(?=.*
 export const phoneSchema = z.string().trim().transform(value => value.replace(/\s/g, "").replace(/^(1\d{10})$/, "+86$1")).pipe(z.string().regex(/^\+861[3-9]\d{9}$/));
 export const registrationSchema = z.object({
   challenge: z.string().min(1).max(16384), code: z.string().regex(/^\d{6}$/),
-  username: loginUsernameSchema, password: passwordSchema,
+  password: passwordSchema,
 });
+export const migrationSchema = registrationSchema.extend({ username: loginUsernameSchema });
 export async function sendRegistrationCode(email: string, captchaToken?: string) {
   // CloudBase's email format (^[.0-9A-Za-z_-]{1,40}@[.0-9A-Za-z_-]{1,40}\.[A-Za-z]{1,10}$) does not
   // allow "+"; reject it here with a clear message instead of the generic upstream fallback.
@@ -25,10 +26,10 @@ export async function sendRegistrationCode(email: string, captchaToken?: string)
   if (result.is_user) throw new AuthError("该邮箱已注册，请使用密码登录", 409);
   return { verificationId: result.verification_id, expiresIn: Math.min(result.expires_in, 600) };
 }
-export async function registerVerifiedEmail(email: string, verificationId: string, input: z.infer<typeof registrationSchema>) {
+export async function registerVerifiedEmail(email: string, verificationId: string, input: z.infer<typeof registrationSchema> & { username?: string }) {
   const verification = z.object({ verification_token: z.string().min(1) }).parse(await cloudbaseRequest("/verification/verify", { verification_id: verificationId, verification_code: input.code }));
-  const session = cloudbaseSessionSchema.parse(await cloudbaseRequest("/signup", { email, username: input.username, password: input.password, verification_token: verification.verification_token }));
+  const session = cloudbaseSessionSchema.parse(await cloudbaseRequest("/signup", { email, ...(input.username ? { username: input.username } : {}), password: input.password, verification_token: verification.verification_token }));
   const profile = await getCloudbaseUser(session.access_token);
-  if (profile.sub !== session.sub || profile.email?.toLowerCase() !== email || profile.username !== input.username) throw new AuthError("注册身份或登录用户名未确认，请联系管理员核实", 401);
+  if (profile.sub !== session.sub || profile.email?.toLowerCase() !== email || (input.username && profile.username !== input.username)) throw new AuthError("注册身份未确认，请联系管理员核实", 401);
   return { session, profile };
 }

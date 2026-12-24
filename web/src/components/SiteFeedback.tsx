@@ -76,7 +76,7 @@ export function SiteFeedback() {
     <form role="dialog" aria-label="问题反馈" onSubmit={e => { e.preventDefault(); void submit(); }}>
       <div><strong>问题反馈</strong><button ref={close} type="button" aria-label="收起反馈" className="df-close" onClick={collapse}>×</button></div>
       {sent ? <section role="status">
-        <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="#e2f6ec"/><circle cx="40" cy="40" r="31" fill="#15805b"/>
+        <svg viewBox="0 0 80 80" width="80" height="80" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="var(--df-halo)"/><circle cx="40" cy="40" r="31" fill="var(--df-accent)"/>
           <path d="M25 40l10 10 20-21" pathLength="1" fill="none" stroke="white" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round"/></svg>
         <strong>感谢你的宝贵建议</strong><span>网站会尽快解决这个问题</span>
       </section> : <>

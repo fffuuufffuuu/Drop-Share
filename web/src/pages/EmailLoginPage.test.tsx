@@ -13,9 +13,9 @@ afterEach(cleanup);
 function Location() { const location = useLocation(); return <output data-testid="location">{location.pathname}{location.search}</output>; }
 function page(mode = "login") { return render(<MemoryRouter initialEntries={[`/login?mode=${mode}&next=%2Fdashboard%3Ftab%3Dspaces`]}><EmailLoginPage /><Location /></MemoryRouter>); }
 function fillCredentials(migrate = false) {
-  fireEvent.change(screen.getByLabelText(migrate ? "新用户名" : "用户名"), { target: { value: "teacher" } });
+  if (migrate) fireEvent.change(screen.getByLabelText("新用户名"), { target: { value: "teacher" } });
   fireEvent.change(screen.getByLabelText("设置密码"), { target: { value: "Secret!123" } });
-  fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: "Secret!123" } });
+  if (migrate) fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: "Secret!123" } });
 }
 const auth = { token: "access", refreshToken: "refresh", expiresIn: 3600, user: { id: "original", username: "teacher", role: "USER" } };
 it("defaults to username/email password login and never offers SMS login", () => {
@@ -32,33 +32,23 @@ it.each(["teacher", "teacher@example.com"])("logs in with %s and keeps the inten
   expect(storeCloudbaseSession).toHaveBeenCalledWith(auth);
   expect(screen.getByTestId("location")).toHaveTextContent("/dashboard?tab=spaces");
 });
-it("requires email, a login username and both password fields when registering", () => {
+it("requires only email, verification code and password", () => {
   page("register");
-  for (const label of ["邮箱", "用户名", "设置密码", "确认密码", "邮箱验证码"]) expect(screen.getByLabelText(label)).toBeRequired();
-  expect(screen.getByLabelText("用户名")).toHaveAttribute("minLength", "6");
+  for (const label of ["邮箱", "设置密码", "邮箱验证码"]) expect(screen.getByLabelText(label)).toBeRequired();
+  expect(screen.queryByLabelText("用户名")).toBeNull();
+  expect(screen.queryByLabelText("确认密码")).toBeNull();
   expect(screen.getByRole("button", { name: "注册并登录" })).toBeDisabled();
 });
-it("registers with the email challenge and both mandatory credentials", async () => {
+it("registers with the email challenge and a password", async () => {
   page("register"); fillCredentials();
   fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher@example.com" } });
   vi.mocked(api.post).mockResolvedValueOnce({ data: { challenge: "email-proof" } }).mockResolvedValueOnce({ data: auth });
   fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/code", { username: "teacher", email: "teacher@example.com" }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/code", { email: "teacher@example.com" }));
   fireEvent.change(screen.getByLabelText("邮箱验证码"), { target: { value: "123456" } });
   fireEvent.click(screen.getByRole("button", { name: "注册并登录" }));
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/verify", { challenge: "email-proof", code: "123456", username: "teacher", password: "Secret!123" }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/verify", { challenge: "email-proof", code: "123456", password: "Secret!123" }));
   expect(storeCloudbaseSession).toHaveBeenCalledWith(auth);
-});
-it("does not submit mismatched password confirmation", async () => {
-  page("register"); fillCredentials();
-  fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher@example.com" } });
-  vi.mocked(api.post).mockResolvedValue({ data: { challenge: "email-proof" } });
-  fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
-  await waitFor(() => expect(screen.getByRole("button", { name: "注册并登录" })).not.toBeDisabled());
-  fireEvent.change(screen.getByLabelText("邮箱验证码"), { target: { value: "123456" } });
-  fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: "Different!123" } });
-  fireEvent.click(screen.getByRole("button", { name: "注册并登录" }));
-  expect(await screen.findByText("两次输入的密码不一致")).toBeInTheDocument(); expect(api.post).toHaveBeenCalledTimes(1);
 });
 it("invalidates the challenge when changing email or mode", async () => {
   page("register"); fillCredentials();
@@ -82,7 +72,7 @@ it("handles a human CAPTCHA for email registration", async () => {
   vi.mocked(api.post).mockResolvedValueOnce({ data: { captchaToken: "solved" } }).mockResolvedValueOnce({ data: { challenge: "email-proof" } });
   fireEvent.change(screen.getByLabelText("图形验证码"), { target: { value: "answer" } });
   fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
-  await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/auth/email/code", { username: "teacher", email: "teacher@example.com", captchaToken: "solved" }));
+  await waitFor(() => expect(api.post).toHaveBeenLastCalledWith("/auth/email/code", { email: "teacher@example.com", captchaToken: "solved" }));
 });
 it("requires proof of the old account, not only a phone number, and supports old link URLs", () => {
   page("link"); expect(screen.getByLabelText("原手机号")).toBeRequired();
@@ -145,19 +135,4 @@ it("warns about a + in the new email when linking an old account", () => {
   page("migrate");
   fireEvent.change(screen.getByLabelText("新邮箱"), { target: { value: "new+tag@example.com" } });
   expect(screen.getByText(plusHint)).toBeVisible();
-});
-
-it("normalizes registration names and validates them before sending email", async () => {
-  page("register"); fillCredentials();
-  fireEvent.change(screen.getByLabelText("邮箱"), { target: { value: "teacher@example.com" } });
-  const input = screen.getByLabelText("用户名");
-  fireEvent.change(input, { target: { value: "Eden0" } });
-  expect(input).toHaveValue("eden0");
-  fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
-  expect(screen.getByText(/请检查用户名/)).toBeVisible();
-  expect(api.post).not.toHaveBeenCalled();
-  vi.mocked(api.post).mockResolvedValueOnce({ data: { challenge: "proof" } });
-  fireEvent.change(input, { target: { value: "Eden01" } });
-  fireEvent.click(screen.getByRole("button", { name: "获取验证码" }));
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/email/code", expect.objectContaining({ username: "eden01" })));
 });

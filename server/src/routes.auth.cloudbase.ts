@@ -9,7 +9,7 @@ import { AuthError, cloudbaseEnabled, cloudbaseRequest, cloudbaseSessionSchema, 
 import { resolveCloudbaseAccount } from "./cloudbase-accounts";
 import { cloudbaseAccountRouter } from "./routes.auth.account";
 import { registerMigrationRoutes } from "./account-migration";
-import { emailSchema, registrationSchema, loginUsernameSchema, sendRegistrationCode, registerVerifiedEmail, passwordSchema } from "./email-registration";
+import { emailSchema, registrationSchema, sendRegistrationCode, registerVerifiedEmail, passwordSchema } from "./email-registration";
 import { resetCodeSchema, sendPasswordResetCode, resetPasswordWithCode } from "./password-reset";
 
 export const cloudbaseAuthRouter = Router();
@@ -61,7 +61,6 @@ cloudbaseAuthRouter.post("/captcha/verify",async(req,res)=>{
 cloudbaseAuthRouter.post("/email/code", async (req, res) => {
   try {
     const email = emailSchema.parse(req.body.email);
-    loginUsernameSchema.parse(req.body.username);
     const sent = await sendRegistrationCode(email, z.string().min(1).max(8192).optional().parse(req.body.captchaToken));
     const challenge = jwt.sign({ email, verificationId: sent.verificationId, envId: config.cloudbaseEnvId }, config.jwtSecret, { audience: "cloudbase-email-registration", expiresIn: sent.expiresIn });
     res.json({ challenge, expiresIn: sent.expiresIn });
@@ -72,9 +71,8 @@ cloudbaseAuthRouter.post("/email/verify", async (req, res) => {
     const input = registrationSchema.parse(req.body);
     const proof = z.object({ email: emailSchema, verificationId: z.string().min(1), envId: z.string() }).parse(jwt.verify(input.challenge, config.jwtSecret, { audience: "cloudbase-email-registration", algorithms: ["HS256"] }));
     if (proof.envId !== config.cloudbaseEnvId) throw new AuthError("验证码请求已失效，请重新获取");
-    if (await prisma.user.findUnique({ where: { username: input.username } })) throw new AuthError("用户名已被使用，请更换后重试", 409);
     const { session, profile } = await registerVerifiedEmail(proof.email, proof.verificationId, input);
-    sessionReply(res, session, await resolveCloudbaseAccount(profile, { username: input.username }));
+    sessionReply(res, session, await resolveCloudbaseAccount(profile));
   } catch (error) { replyError(res, error); }
 });
 

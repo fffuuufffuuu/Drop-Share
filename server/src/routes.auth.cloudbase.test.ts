@@ -40,7 +40,7 @@ describe("email registration and password login", () => {
     expect(cloudbaseRequest).toHaveBeenCalledWith("/verification", { email: "teacher@example.com", target: "ANY" }, undefined, "human");
     expect(jwt.verify(sent.body.challenge, config.jwtSecret, { audience: "cloudbase-email-registration" })).toMatchObject({ email: "teacher@example.com", verificationId: "id", envId: "test-env" });
   });
-  it.each([{ password: undefined }, { username: undefined }, { password: "weak" }, { username: "中文名字" }])("validates mandatory credentials before consuming an OTP: %o", async invalid => {
+  it.each([{ password: undefined }, { code: undefined }, { password: "weak" }, { code: "123" }])("validates mandatory credentials before consuming an OTP: %o", async invalid => {
     const response = await request(app).post("/email/verify").send({ challenge: challenge(), ...credentials, ...invalid });
     expect(response.status).toBe(400); expect(cloudbaseRequest).not.toHaveBeenCalled();
   });
@@ -49,21 +49,16 @@ describe("email registration and password login", () => {
     expect((await request(app).post("/email/verify").send({ challenge: token, ...credentials })).status).toBe(400);
     expect(cloudbaseRequest).not.toHaveBeenCalled();
   });
-  it("registers the verified email with a mandatory provider username and password, ignoring substituted email or roles", async () => {
+  it("registers the verified email without a username, ignoring substituted email or roles", async () => {
     vi.mocked(cloudbaseRequest).mockResolvedValueOnce({ verification_token: "verified" }).mockResolvedValueOnce(session);
     const result = await request(app).post("/email/verify").send({ challenge: challenge(), ...credentials, email: "attacker@example.com", role: "ADMIN" });
     expect(result.status).toBe(200);
-    expect(cloudbaseRequest).toHaveBeenNthCalledWith(2, "/signup", { email: "teacher@example.com", verification_token: "verified", username: "teacher", password: "Secret!123" });
-    expect(resolveCloudbaseAccount).toHaveBeenCalledWith({ sub: "subject", email: "teacher@example.com", username: "teacher" }, { username: "teacher" });
+    expect(cloudbaseRequest).toHaveBeenNthCalledWith(2, "/signup", { email: "teacher@example.com", verification_token: "verified", password: "Secret!123" });
+    expect(resolveCloudbaseAccount).toHaveBeenCalledWith({ sub: "subject", email: "teacher@example.com", username: "teacher" });
     expect(result.body).toMatchObject({ token: "access", refreshToken: "refresh", user: { role: "USER" } });
     expect(result.body.password).toBeUndefined(); expect(result.body.user.passwordHash).toBeUndefined();
   });
-  it("keeps the OTP unused when a local username is already occupied", async () => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValue(user as any);
-    expect((await request(app).post("/email/verify").send({ challenge: challenge(), ...credentials })).status).toBe(409);
-    expect(cloudbaseRequest).not.toHaveBeenCalled();
-  });
-  it.each([{ sub: "different", email: "teacher@example.com", username: "teacher" }, { sub: "subject", email: "other@example.com", username: "teacher" }, { sub: "subject", email: "teacher@example.com", username: "different" }])("rejects provider identity or username substitution: %o", async profile => {
+  it.each([{ sub: "different", email: "teacher@example.com", username: "teacher" }, { sub: "subject", email: "other@example.com", username: "teacher" }])("rejects provider identity or email substitution: %o", async profile => {
     vi.mocked(cloudbaseRequest).mockResolvedValueOnce({ verification_token: "verified" }).mockResolvedValueOnce(session);
     vi.mocked(getCloudbaseUser).mockResolvedValue(profile);
     expect((await request(app).post("/email/verify").send({ challenge: challenge(), ...credentials })).status).toBe(401);

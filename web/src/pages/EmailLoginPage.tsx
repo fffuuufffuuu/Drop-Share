@@ -83,7 +83,7 @@ export function EmailLoginPage() {
     if (!email.trim()) { setMessage("请先填写邮箱，再获取验证码。"); return; }
     if (mode === "reset" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setMessage("请输入有效的邮箱地址。"); return; }
     if (email.includes("+")) { setMessage(plusEmailHint); return; }
-    if (mode !== "reset" && !new RegExp("^" + usernamePattern + "$").test(username)) {
+    if (mode === "migrate" && !new RegExp("^" + usernamePattern + "$").test(username)) {
       setMessage("请检查用户名。" + usernameHint); return;
     }
     if (captcha && !captchaAnswer.trim()) { setMessage("请先填写图形验证码。"); return; }
@@ -91,7 +91,7 @@ export function EmailLoginPage() {
     setBusy(true); setMessage(""); setChallenge("");
     try {
       const human = await captchaToken();
-      const payload = { email, ...(mode !== "reset" ? { username } : {}), ...(mode === "migrate" ? { phone, ...(proofMethod === "recovery" ? { recoveryToken } : {}) } : {}), ...(human ? { captchaToken: human } : {}) };
+      const payload = { email, ...(mode === "migrate" ? { username, phone, ...(proofMethod === "recovery" ? { recoveryToken } : {}) } : {}), ...(human ? { captchaToken: human } : {}) };
       const { data } = await api.post<{ challenge: string }>(mode === "migrate" ? "/auth/migration/code" : mode === "reset" ? "/auth/password/reset/code" : "/auth/email/code", payload);
       if (version.current === current) { setChallenge(data.challenge); setRemaining(60); setCaptcha(null); setCaptchaAnswer(""); setMessage("验证码已发送，请检查邮箱和垃圾邮件文件夹"); }
     } catch (error) { await failure(error, current, "发送失败，请稍后重试"); }
@@ -100,7 +100,7 @@ export function EmailLoginPage() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (busy || mode !== "login" && !challenge) return;
-    if (mode !== "login" && password !== confirmPassword) { setMessage("两次输入的密码不一致"); return; }
+    if ((mode === "migrate" || mode === "reset") && password !== confirmPassword) { setMessage("两次输入的密码不一致"); return; }
     if (mode === "reset") {
       const current = version.current;
       setBusy(true); setMessage("");
@@ -121,7 +121,7 @@ export function EmailLoginPage() {
       const human = mode === "login" ? await captchaToken() : undefined;
       const { data } = await api.post<AuthResponse>(mode === "login" ? "/auth/password/login" : mode === "register" ? "/auth/email/verify" : "/auth/migration/verify", mode === "login"
         ? { username: loginAccount, password, ...(human ? { captchaToken: human } : {}) }
-        : { challenge, code, username, password });
+        : { challenge, code, ...(mode === "migrate" ? { username } : {}), password });
       if (version.current !== current) return;
       storeCloudbaseSession(data); setAuthToken(data.token);
       navigate(getLoginDestination(params.get("next")));
@@ -141,7 +141,7 @@ export function EmailLoginPage() {
       </div>
     </aside>
     <div className="auth-card">
-      <header className="auth-card-heading"><h2>{heading}</h2><p>{mode === "login" ? "使用用户名或邮箱和密码，继续你的创作。" : mode === "reset" ? "通过注册邮箱的验证码，设置新的登录密码。" : mode === "register" ? "验证邮箱并设置用户名和密码。" : "为原来的手机号账号设置新的登录方式，保留作品与空间。"}</p></header>
+      <header className="auth-card-heading"><h2>{heading}</h2><p>{mode === "login" ? "使用用户名或邮箱和密码，继续你的创作。" : mode === "reset" ? "通过注册邮箱的验证码，设置新的登录密码。" : mode === "register" ? "验证邮箱并设置密码。已有 Gradient 账号可直接登录。" : "为原来的手机号账号设置新的登录方式，保留作品与空间。"}</p></header>
       <div className="auth-method-switch" role="group" aria-label="登录或注册">
         {([["login", "密码登录"], ["register", "邮箱注册"], ["migrate", "关联旧账号"]] as const).map(([value, text]) => <button key={value} type="button" aria-pressed={mode === value || value === "login" && mode === "reset"} disabled={busy} onClick={() => changeMode(value)}>{text}</button>)}
       </div>
@@ -157,13 +157,13 @@ export function EmailLoginPage() {
           </>}
           <label>{mode === "migrate" ? "新邮箱" : mode === "reset" ? "注册邮箱" : "邮箱"}<input type="email" autoComplete="email" required maxLength={254} value={email} disabled={busy} onChange={event => { setEmail(event.target.value); invalidate(); }} aria-describedby={email.includes("+") ? "email-plus-hint" : undefined} /></label>
           {email.includes("+") && <p className="hint" id="email-plus-hint">{plusEmailHint}</p>}
-          {mode !== "reset" && <><label>{mode === "migrate" ? "新用户名" : "用户名"}<input required autoComplete="username" autoCapitalize="none" pattern={usernamePattern} title={usernameHint} minLength={6} maxLength={25} value={username} disabled={busy} onChange={event => setUsername(event.target.value.replace(/[A-Z]/g, c => c.toLowerCase()))} /></label>
+          {mode === "migrate" && <><label>新用户名<input required autoComplete="username" autoCapitalize="none" pattern={usernamePattern} title={usernameHint} minLength={6} maxLength={25} value={username} disabled={busy} onChange={event => setUsername(event.target.value.replace(/[A-Z]/g, c => c.toLowerCase()))} /></label>
           <p className="hint">{usernameHint}注册后可单独设置中文昵称。</p></>}
         </>}
         {mode === "reset" && <div className="auth-code-field"><label>邮箱验证码<input required pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" inputMode="numeric" value={code} disabled={busy} onChange={event => setCode(event.target.value)} /></label><button type="button" disabled={busy || remaining > 0} onClick={() => void sendCode()}>{remaining > 0 ? `${remaining} 秒后重发` : "获取验证码"}</button></div>}
         <label>{mode === "login" ? "登录密码" : mode === "reset" ? "新密码" : "设置密码"}<input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required minLength={mode === "login" ? 1 : 8} maxLength={mode === "login" ? 100 : 64} pattern={mode === "login" ? undefined : passwordPattern} value={password} disabled={busy} onChange={event => setPassword(event.target.value)} /></label>
         {mode === "login" && <div className="auth-forgot"><button type="button" className="auth-link" disabled={busy} onClick={() => { if (loginAccount.includes("@") && !email) setEmail(loginAccount.trim()); changeMode("reset"); }}>忘记密码</button></div>}
-        {mode !== "login" && <><p className="hint">密码为 8–64 位，包含大小写字母、数字和特殊字符。</p><label>{mode === "reset" ? "确认新密码" : "确认密码"}<input type="password" autoComplete="new-password" required value={confirmPassword} disabled={busy} onChange={event => setConfirmPassword(event.target.value)} /></label></>}
+        {mode !== "login" && <><p className="hint">密码为 8–64 位，包含大小写字母、数字和特殊字符。</p>{mode !== "register" && <label>{mode === "reset" ? "确认新密码" : "确认密码"}<input type="password" autoComplete="new-password" required value={confirmPassword} disabled={busy} onChange={event => setConfirmPassword(event.target.value)} /></label>}</>}
         {captcha && <div className="auth-captcha"><img src={captcha.data} alt="请识别图中的验证码" /><label>图形验证码<input autoComplete="off" maxLength={32} value={captchaAnswer} disabled={busy} onChange={event => setCaptchaAnswer(event.target.value)} /></label></div>}
         {mode !== "login" && mode !== "reset" && <div className="auth-code-field"><label>邮箱验证码<input required pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" inputMode="numeric" value={code} disabled={busy} onChange={event => setCode(event.target.value)} /></label><button type="button" disabled={busy || remaining > 0} onClick={() => void sendCode()}>{remaining > 0 ? `${remaining} 秒后重发` : "获取验证码"}</button></div>}
         <button className="auth-submit" type="submit" disabled={busy || mode !== "login" && !challenge || mode === "login" && (!loginAccount || !password || !!captcha && !captchaAnswer)}>{busy ? "请稍候…" : mode === "login" ? "登录" : mode === "register" ? "注册并登录" : mode === "reset" ? "重置密码" : "关联并登录"}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5" /></svg></button>
