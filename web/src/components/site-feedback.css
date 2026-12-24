@@ -2,7 +2,8 @@
   --df-size: 48px;
   --df-width: min(352px, 100vw - 32px);
   --df-height: min(352px, 100dvh - 40px);
-  --df-accent: #2463cf;
+  --df-accent: #246bfd;
+  --df-halo: light-dark(#e6efff, #243f6a);
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(16px + env(safe-area-inset-bottom));
@@ -79,7 +80,7 @@
   border: 1px solid light-dark(#ced9eb, var(--night-edge));
   border-radius: 10px;
 }
-.ds-feedback textarea:focus { outline: 2px solid #699bef; outline-offset: -1px; }
+.ds-feedback textarea:focus { outline: 2px solid light-dark(var(--df-accent), var(--night-link)); outline-offset: -1px; }
 .ds-feedback section {
   flex: 1;
   display: flex;
@@ -92,7 +93,7 @@
 .ds-feedback section svg { animation: df-pop .48s cubic-bezier(.2,.9,.3,1.35) both; margin-bottom: 10px; }
 .ds-feedback section path { stroke-dasharray: 1; animation: df-draw .35s .18s both; }
 .ds-feedback section strong { animation: df-rise .32s .22s both; }
-.ds-feedback section span { animation: df-rise .32s .32s both; }
+.ds-feedback section span { color: light-dark(#405472, var(--night-muted)); animation: df-rise .32s .32s both; }
 .ds-feedback button:disabled::before {
   content: ""; width: 12px; height: 12px; margin-right: 7px; border: 2px solid #ffffff66;
   border-top-color: white; border-radius: 50%; animation: df-spin .75s linear infinite;

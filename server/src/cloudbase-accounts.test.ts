@@ -8,10 +8,25 @@ const old = { id: "old-user", username: "teacher", passwordHash: "hash", role: "
 const identity = { sub: "subject-1", status: "ACTIVE" as const, email: "a@example.com" };
 beforeEach(() => { vi.clearAllMocks(); config.cloudbaseEnvId = "test-env"; });
 describe("CloudBase account binding", () => {
-  it("requires an explicit username instead of creating a generated one", async () => {
+  it("creates an ordinary profile on first cross-site login using the email prefix", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
-    await expect(resolveCloudbaseAccount(identity)).rejects.toMatchObject({ code: "username_required" });
-    expect(prisma.user.create).not.toHaveBeenCalled();
+    vi.mocked(prisma.user.create).mockResolvedValueOnce({ username: "teacher" } as any);
+    await resolveCloudbaseAccount({ ...identity, email: "teacher@example.com" });
+    expect(prisma.user.create).toHaveBeenCalledWith({ data: expect.objectContaining({ username: "teacher", role: "USER", cloudbaseSubject: identity.sub, passwordHash: null }) });
+  });
+  it("retries duplicate nicknames without claiming the other account", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    vi.mocked(prisma.user.create).mockRejectedValueOnce({ code: "P2002" }).mockResolvedValueOnce({} as any);
+    await resolveCloudbaseAccount({ ...identity, email: "teacher@example.com" });
+    expect(prisma.user.create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ username: expect.stringMatching(/^teacher_[a-f0-9]{6}$/), role: "USER" }) });
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+  });
+  it("reuses the identity created by a concurrent login", async () => {
+    const mapped = { ...old, cloudbaseSubject: identity.sub, cloudbaseEnvId: "test-env" };
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(null).mockResolvedValueOnce(mapped as any);
+    vi.mocked(prisma.user.create).mockRejectedValueOnce({ code: "P2002" });
+    expect(await resolveCloudbaseAccount(identity)).toMatchObject({ id: old.id });
+    expect(prisma.user.create).toHaveBeenCalledTimes(1);
   });
   it("does not require a new username for an already mapped account", async () => {
     const mapped = { ...old, cloudbaseSubject: "subject-1", cloudbaseEnvId: "test-env" };

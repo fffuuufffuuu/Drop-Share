@@ -6,7 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { config } from "./config";
 import { prisma } from "./db";
 import { AuthError, getCloudbaseUser } from "./cloudbase";
-import { emailSchema, phoneSchema, registrationSchema, loginUsernameSchema, sendRegistrationCode, registerVerifiedEmail } from "./email-registration";
+import { emailSchema, phoneSchema, migrationSchema, loginUsernameSchema, sendRegistrationCode, registerVerifiedEmail } from "./email-registration";
 
 const sourceSchema = z.object({ userId: z.string().min(1), oldSubject: z.string().min(1), oldUsername: z.string(), phone: phoneSchema, email: emailSchema, envId: z.string(), approvedUntil: z.number().int().positive().optional() });
 type Source = z.infer<typeof sourceSchema>;
@@ -69,7 +69,7 @@ export function registerMigrationRoutes(router: Router, replyError: (res: Respon
   });
   router.post("/migration/verify", async (req, res) => {
     try {
-      const input = registrationSchema.parse(req.body);
+      const input = migrationSchema.parse(req.body);
       const raw = jwt.verify(input.challenge, config.jwtSecret, { audience: "account-migration-email", algorithms: ["HS256"] });
       const source = challengeSchema.parse(raw);
       if (source.envId !== config.cloudbaseEnvId) throw new AuthError("迁移验证已过期", 401);
