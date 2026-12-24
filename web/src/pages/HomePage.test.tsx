@@ -34,7 +34,7 @@ describe("HomePage", () => {
 
     expect(main.getByText("portfolio/index.html")).toBeInTheDocument();
     expect(main.getByText("部署完成")).toBeInTheDocument();
-    expect(main.getByText("drop.yaoguosir.com/p/your-page")).toBeInTheDocument();
+    expect(main.getByText("drop-and-share.com/p/your-page")).toBeInTheDocument();
     expect(main.getByRole("link", { name: "免费使用" })).toHaveAttribute("href", "/upload");
     expect(main.queryByText("免费试用")).not.toBeInTheDocument();
     expect(main.getByText(

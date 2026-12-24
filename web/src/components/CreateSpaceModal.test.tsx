@@ -100,7 +100,7 @@ describe("CreateSpaceModal", () => {
     expect(help).toHaveAttribute("aria-describedby", "space-slug-help");
     expect(tooltip).toHaveClass("field-help-tooltip-right");
     expect(tooltip).toHaveTextContent(
-      "例如填写 my-class，空间网址将是 drop.yaoguosir.com/s/my-class；不填写时系统会随机生成。",
+      "例如填写 my-class，空间网址将是 drop-and-share.com/s/my-class；不填写时系统会随机生成。",
     );
 
     await user.hover(help);

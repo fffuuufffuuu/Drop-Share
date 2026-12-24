@@ -95,7 +95,7 @@ describe("homepage and account navigation", () => {
       "href",
       "https://www.yaoguosir.com/",
     );
-    expect(footer.getByText("沪ICP备2025130631号-1")).toBeInTheDocument();
+    expect(footer.getByText("沪ICP备2025130631号-2")).toBeInTheDocument();
     expect(footer.getByRole("link", { name: "GitHub" })).toHaveAttribute(
       "href",
       "https://github.com/fffuuufffuuu/Drop-Share",

@@ -64,7 +64,7 @@ function SiteFooter() {
     <footer className="site-footer">
       <div className="site-footer-inner">
         <p>作者：<a className="site-footer-author" href="https://www.yaoguosir.com/" target="_blank" rel="noreferrer">CashewLab</a></p>
-        <p className="site-footer-record">沪ICP备2025130631号-1</p>
+        <p className="site-footer-record">沪ICP备2025130631号-2</p>
         <div className="site-footer-links">
           <Link to="/about">关于</Link>
           <a href="https://github.com/fffuuufffuuu/Drop-Share" target="_blank" rel="noreferrer">

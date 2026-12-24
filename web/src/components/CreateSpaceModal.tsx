@@ -94,7 +94,7 @@ export function CreateSpaceModal({
               role="tooltip"
             >
               例如填写 my-class，空间网址将是
-              drop.yaoguosir.com/s/my-class；不填写时系统会随机生成。
+              drop-and-share.com/s/my-class；不填写时系统会随机生成。
             </span>
           </div>
           <input

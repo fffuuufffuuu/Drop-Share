@@ -34,7 +34,7 @@ export function HomePage() {
           </div>
           <div className="deploy-card-result">
             <small>访问链接</small>
-            <code>drop.yaoguosir.com/p/your-page</code>
+            <code>drop-and-share.com/p/your-page</code>
           </div>
         </aside>
       </div>
